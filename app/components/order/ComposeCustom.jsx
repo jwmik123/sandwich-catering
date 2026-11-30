@@ -33,7 +33,8 @@ const DIET_BADGES = {
 };
 
 function ProductCard({ product, quantity, onQuantity, onCustomize }) {
-  const badge = DIET_BADGES[product.dietaryType];
+  // Diet labels only make sense for food, not for drinks.
+  const badge = isDrink(product) ? null : DIET_BADGES[product.dietaryType];
   const selected = quantity > 0;
   const hasBread = breadTypes.some((b) => b.id === defaultBreadType(product));
   const showOptions =
