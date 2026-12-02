@@ -10,6 +10,7 @@ import {
   defaultBreadType,
   formatEuro,
   productQuantity,
+  selectionSubTotal,
   setProductQuantity,
 } from "@/lib/selection-pricing";
 import { productImageKey, productImageLoader } from "@/lib/sanity-image";
@@ -31,6 +32,11 @@ const DIET_BADGES = {
   vega: { label: "Vega", className: "bg-leaf-light text-leaf" },
   vegan: { label: "Vegan", className: "bg-leaf text-[#F3F7EC]" },
 };
+
+const sameVariant = (a, b) =>
+  (a.breadType || null) === (b.breadType || null) &&
+  (a.sauce || "geen") === (b.sauce || "geen") &&
+  [...(a.toppings || [])].sort().join("|") === [...(b.toppings || [])].sort().join("|");
 
 function ProductCard({ product, quantity, onQuantity, onCustomize }) {
   // Diet labels only make sense for food, not for drinks.
@@ -89,25 +95,22 @@ function ProductCard({ product, quantity, onQuantity, onCustomize }) {
         )}
         <div className="mt-auto flex items-center justify-between gap-2 pt-2">
           <span className="text-base font-semibold">{formatEuro(product.price)}</span>
-          {selected ? (
-            <QuantityStepper
-              label={product.name}
-              value={quantity}
-              onChange={onQuantity}
-              variant="solid"
-              size="sm"
-            />
-          ) : (
+          <div className="flex items-center gap-2.5">
+            {selected && (
+              <span className="text-xs font-semibold text-plum tabular-nums">{quantity} in order</span>
+            )}
             <button
               type="button"
-              // Sandwiches with options open the popup (bread, sauce, toppings).
-              onClick={() => (showOptions ? onCustomize() : onQuantity(1))}
+              // Sandwiches with options open the popup (bread, sauce, toppings);
+              // everything else goes straight into the order. Amounts are
+              // changed in the order panel.
+              onClick={() => (showOptions ? onCustomize() : onQuantity(quantity + 1))}
               className="flex h-11 items-center gap-1.5 rounded-full border-[1.5px] border-plum px-[18px] text-sm font-semibold text-plum hover:bg-plum hover:text-cream"
             >
               <Plus className="h-4 w-4" strokeWidth={2.4} />
               Add
             </button>
-          )}
+          </div>
         </div>
         {isDrink(product) && (
           <button
@@ -164,11 +167,36 @@ export default function ComposeCustom({
     );
   };
 
-  const addVariant = (product, selection) =>
+  // Adding the same bread/sauce/toppings again tops up that line instead of
+  // creating a duplicate one.
+  const addVariant = (product, selection) => {
+    const variants = formData.customSelection[product._id] || [];
+    const index = variants.findIndex((v) => sameVariant(v, selection));
+    const next =
+      index >= 0
+        ? variants.map((v, i) => {
+            if (i !== index) return v;
+            const updated = { ...v, quantity: v.quantity + selection.quantity };
+            return { ...updated, subTotal: selectionSubTotal(product, updated) };
+          })
+        : [...variants, selection];
+    updateFormData("customSelection", { ...formData.customSelection, [product._id]: next });
+  };
+
+  const setVariantQuantity = (productId, index, quantity) => {
+    if (quantity === "") return;
+    const qty = Math.floor(Number(quantity) || 0);
+    if (qty <= 0) return removeVariant(productId, index);
+    const product = sandwichOptions.find((p) => p._id === productId);
     updateFormData("customSelection", {
       ...formData.customSelection,
-      [product._id]: [...(formData.customSelection[product._id] || []), selection],
+      [productId]: (formData.customSelection[productId] || []).map((v, i) => {
+        if (i !== index) return v;
+        const updated = { ...v, quantity: qty };
+        return { ...updated, subTotal: selectionSubTotal(product, updated) };
+      }),
     });
+  };
 
   const removeVariant = (productId, index) =>
     updateFormData("customSelection", {
@@ -218,6 +246,7 @@ export default function ComposeCustom({
           sandwichOptions={sandwichOptions}
           drinks={drinks}
           onRemoveVariant={removeVariant}
+          onVariantQuantity={setVariantQuantity}
         />
       </div>
 

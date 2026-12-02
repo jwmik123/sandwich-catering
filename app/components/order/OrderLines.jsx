@@ -6,6 +6,7 @@ import { breadTypes } from "@/app/assets/constants";
 import { isDrink } from "@/lib/product-helpers";
 import { defaultBreadType, formatEuro } from "@/lib/selection-pricing";
 import { productImageKey, productImageLoader } from "@/lib/sanity-image";
+import { QuantityStepper } from "./ui";
 
 const VARIETY_LABELS = [
   { key: "nonVega", label: "Chicken, meat & fish" },
@@ -45,6 +46,7 @@ export default function OrderLines({
   sandwichOptions = [],
   drinks = [],
   onRemoveVariant,
+  onVariantQuantity,
   onRemoveAddon,
   compact = false,
 }) {
@@ -57,11 +59,24 @@ export default function OrderLines({
         lines.push(
           <li key={`${productId}-${index}`} className="flex items-center gap-3 text-sm">
             {!compact && <Thumb product={product} />}
-            <span className="min-w-7 font-bold tabular-nums">{selection.quantity}×</span>
+            {!onVariantQuantity && (
+              <span className="min-w-7 font-bold tabular-nums">{selection.quantity}×</span>
+            )}
             <span className="flex min-w-0 flex-1 flex-col">
               <span className="truncate">{product?.name || "Unknown item"}</span>
               {variantDetails(product, selection) && (
                 <span className="truncate text-xs text-taupe">{variantDetails(product, selection)}</span>
+              )}
+              {onVariantQuantity && (
+                <span className="mt-1.5">
+                  <QuantityStepper
+                    label={product?.name || "item"}
+                    value={selection.quantity}
+                    onChange={(quantity) => onVariantQuantity(productId, index, quantity)}
+                    min={1}
+                    size="sm"
+                  />
+                </span>
               )}
             </span>
             <span className="tabular-nums">{formatEuro(selection.subTotal)}</span>
